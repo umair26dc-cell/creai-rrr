@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>rrr | CreAI</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🤖</text></svg>">
+<style>
+:root{--bg:#f4f6f8;--panel:#fff;--text:#2d3436;--accent:#ff9f43;--border:#e1e4e8}
+[data-theme=dark]{--bg:#1e1e1e;--panel:#2d2d2d;--text:#ecf0f1;--accent:#00b894;--border:#444}
+body{font-family:'Segoe UI',sans-serif;background:var(--bg);color:var(--text);margin:0;display:flex;height:100vh;transition:.3s}
+.sidebar{width:250px;background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column}
+.history{flex-grow:1;overflow-y:auto;padding:10px}
+.hist-item{padding:10px;margin-bottom:5px;border-radius:8px;cursor:pointer;font-size:14px}
+.hist-item:hover{background:rgba(0,0,0,.05)}.hist-item.active{background:var(--accent);color:#fff}
+.main{flex-grow:1;display:flex;flex-direction:column}
+.msgs{flex-grow:1;padding:30px;overflow-y:auto;display:flex;flex-direction:column;gap:15px}
+.msg{max-width:80%;padding:14px 18px;border-radius:18px;line-height:1.5}
+.user-msg{background:var(--accent);color:#fff;align-self:flex-end;border-bottom-right-radius:4px}
+.ai-msg{background:var(--panel);border:1px solid var(--border);align-self:flex-start;border-bottom-left-radius:4px}
+.input-area{padding:20px;background:var(--panel);border-top:1px solid var(--border);display:flex;gap:10px}
+input{flex-grow:1;padding:14px 20px;border-radius:25px;border:1px solid var(--border);background:var(--bg);color:var(--text);outline:none}
+button{background:var(--accent);color:#fff;border:none;padding:14px 24px;border-radius:25px;cursor:pointer;font-weight:bold}
+.theme-btn{position:fixed;bottom:20px;right:20px;width:45px;height:45px;border-radius:50%;background:var(--panel);border:1px solid var(--border);cursor:pointer;display:flex;align-items:center;justify-content:center}
+</style>
+</head>
+<body>
+<div class="sidebar">
+<div style="padding:20px;font-weight:bold;color:var(--accent)">rrr</div>
+<div style="padding:0 15px 10px;font-size:12px;opacity:.6">HISTORY</div>
+<div class="history" id="histList"></div>
+<div style="padding:15px"><button onclick="newChat()" style="width:100%">+ New Chat</button></div>
+</div>
+<div class="main">
+<div class="msgs" id="msgs"></div>
+<div class="input-area">
+<input type="text" id="inp" placeholder="Say something..." onkeypress="if(event.key==='Enter')send()">
+<button onclick="send()">Send</button>
+</div>
+</div>
+<button class="theme-btn" onclick="toggleTheme()">🌓</button>
+<script>
+const KEY="csk-kerft42j6rpynv6hrh6wt9t285cc9erpww9k3j6xmtrmcx4r",MODEL="llama3.1-8b",PROMPT=`rr`,IMG_GEN=false;
+let sessions=JSON.parse(localStorage.getItem('standalone_sessions'))||[],currentSessId=null;
+function init(){sessions.length?loadSession(sessions[0].id):newChat();renderHist();const t=localStorage.getItem('standalone_theme');t&&document.body.setAttribute('data-theme',t)}
+function toggleTheme(){const b=document.body,n=b.getAttribute('data-theme')==='dark'?'light':'dark';b.setAttribute('data-theme',n);localStorage.setItem('standalone_theme',n)}
+function newChat(){const id='s_'+Date.now();sessions.unshift({id,msgs:[],title:'New Chat'});localStorage.setItem('standalone_sessions',JSON.stringify(sessions));loadSession(id);renderHist()}
+function loadSession(id){currentSessId=id;const s=sessions.find(x=>x.id===id);document.getElementById('msgs').innerHTML='';s.msgs.forEach(m=>addUI(m.c,m.r));renderHist()}
+function renderHist(){const l=document.getElementById('histList');l.innerHTML='';sessions.forEach(s=>{const d=document.createElement('div');d.className='hist-item'+(s.id===currentSessId?' active':'');d.innerText=s.title;d.onclick=()=>loadSession(s.id);l.appendChild(d)})}
+async function send(){const i=document.getElementById('inp'),t=i.value;if(!t)return;const s=sessions.find(x=>x.id===currentSessId);addUI(t,'user');s.msgs.push({r:'user',c:t});if(s.msgs.length===1){s.title=t.substring(0,20)+'...';renderHist()}i.value='';if(IMG_GEN&&(t.toLowerCase().includes('image')||t.toLowerCase().includes('draw'))){const u=`https://image.pollinations.ai/prompt/${encodeURIComponent(t)}`;addUI(`<img src="${u}" style="max-width:100%;border-radius:10px">`,'ai');s.msgs.push({r:'assistant',c:'[Image]'});save();return}try{const ctx=[{role:'system',content:PROMPT},...s.msgs.slice(-10)];const res=await fetch('https://api.cerebras.ai/v1/chat/completions',{method:'POST',headers:{'Authorization':`Bearer ${KEY}`,'Content-Type':'application/json'},body:JSON.stringify({model:MODEL,messages:ctx})});const d=await res.json();const rep=d.choices[0].message.content;addUI(rep,'ai');s.msgs.push({r:'assistant',c:rep})}catch(e){addUI('Error: '+e.message,'ai')}save()}
+function addUI(c,r){const d=document.createElement('div');d.className='msg '+(r==='user'?'user-msg':'ai-msg');d.innerHTML=c;document.getElementById('msgs').appendChild(d);document.getElementById('msgs').scrollTop=document.getElementById('msgs').scrollHeight}
+function save(){localStorage.setItem('standalone_sessions',JSON.stringify(sessions))}
+init();
+</script>
+</body>
+</html>
